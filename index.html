@@ -30,9 +30,9 @@ button:active{transform:scale(.96);background:#456b43}
 </style></head>
 <body>
 <canvas id="c"></canvas>
-<div id="screen"><div class="panel"><div class="logo">VOXEL<span>CRAFT</span> <small style="font-size:15px;color:#b8c9b9">2.0</small></div><p>Explora, construye y crea tu propio mundo de bloques.</p><p class="sub">Mundo ampliado · bosques · agua · ciclo de luz · controles táctiles mejorados</p><button class="primary" id="go">ENTRAR AL MUNDO</button><p class="sub">Tablet: joystick para moverte y arrastra la zona derecha para mirar.<br>PC: WASD + ratón · Espacio para saltar · Shift para correr.</p></div></div>
+<div id="screen"><div class="panel"><div class="logo">VOXEL<span>CRAFT</span> <small style="font-size:15px;color:#b8c9b9">2.0</small></div><p>Explora, construye y crea tu propio mundo de bloques.</p><p class="sub">Texturas pixeladas · iluminación mejorada · mundo de bloques · joystick direccional</p><button class="primary" id="go">ENTRAR AL MUNDO</button><p class="sub">Tablet: joystick para moverte y arrastra la zona derecha para mirar.<br>PC: WASD + ratón · Espacio para saltar · Shift para correr.</p></div></div>
 <div id="pause" style="display:none"><div class="panel"><h2>PAUSA</h2><p class="sub">Tu mundo queda guardado mientras esta pestaña siga abierta.</p><button class="primary" id="resume">CONTINUAR</button><br><br><button id="restart">REGENERAR MUNDO</button></div></div>
-<div id="hud"><div id="stats">VOXELCRAFT 2.0<br>Modo creativo · <span id="clock">Día</span><br>Bloque: <b id="chosen">Hierba</b></div><div id="hint">Toca ROMPER o PONER mirando un bloque</div><div id="cross">+</div><div id="bar"></div><div id="joy"><div id="knob"></div></div><div id="look"></div><button id="sprint">⚡ CORRER</button><div id="actions"><button id="break">⛏ ROMPER</button><button id="place">▣ PONER</button></div><button id="jump">↑ SALTAR</button><button id="pauseBtn">Ⅱ</button></div>
+<div id="hud"><div id="stats">VOXELCRAFT 3.0<br>Modo creativo · <span id="clock">Día</span><br>Bloque: <b id="chosen">Hierba</b></div><div id="hint">Toca ROMPER o PONER mirando un bloque</div><div id="cross">+</div><div id="bar"></div><div id="joy"><div id="knob"></div></div><div id="look"></div><button id="sprint">⚡ CORRER</button><div id="actions"><button id="break">⛏ ROMPER</button><button id="place">▣ PONER</button></div><button id="jump">↑ SALTAR</button><button id="pauseBtn">Ⅱ</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (()=> {
@@ -41,11 +41,28 @@ if(!window.THREE){$('#go').textContent='No se pudo cargar el motor 3D';return}
 const T=THREE,canvas=$('#c'),scene=new T.Scene();scene.background=new T.Color(0x8bc9ed);scene.fog=new T.Fog(0x8bc9ed,34,86);
 const camera=new T.PerspectiveCamera(72,innerWidth/innerHeight,.1,130);camera.rotation.order='YXZ';
 const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);
-renderer.outputEncoding=T.sRGBEncoding;
-const hemi=new T.HemisphereLight(0xdff3ff,0x64734b,1.05);scene.add(hemi);
-const sun=new T.DirectionalLight(0xffedc4,1.0);sun.position.set(-25,40,20);scene.add(sun);
+renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+const hemi=new T.HemisphereLight(0xd9f0ff,0x354526,1.22);scene.add(hemi);
+const sun=new T.DirectionalLight(0xfff0d0,1.35);sun.position.set(-25,40,20);scene.add(sun);
 const defs={grass:['Hierba',0x6da947],dirt:['Tierra',0x93613b],stone:['Piedra',0x858b8d],wood:['Madera',0x95633b],leaves:['Hojas',0x477d3d],sand:['Arena',0xdcc88f],brick:['Ladrillo',0xa95142],plank:['Tablones',0xc18a50],glass:['Cristal',0x9ddde8]};
-const geo=new T.BoxGeometry(1,1,1),mats={},blocks=new Map(),meshes=[];for(const k in defs)mats[k]=new T.MeshLambertMaterial({color:defs[k][1],transparent:k==='glass',opacity:k==='glass'?.48:1});
+const geo=new T.BoxGeometry(1,1,1),mats={},blocks=new Map(),meshes=[];
+function pixelTexture(type,top=false){
+ const cv=document.createElement('canvas');cv.width=cv.height=32;const cx=cv.getContext('2d');
+ const palettes={grass:top?['#3f9b32','#58b83a','#2d7e29']:['#4a9a35','#377c2b','#76502e'],dirt:['#80502e','#9b6639','#684027'],stone:['#747b7d','#92999b','#555d60'],wood:['#80502e','#a8733d','#5c391f'],leaves:['#246c2d','#398b36','#174f27'],sand:['#c7a96b','#e4ca8a','#ad8d53'],brick:['#8d382c','#b95743','#6e2a24'],plank:['#a8753e','#c18d50','#80532e'],glass:['#9deaff','#d7f8ff','#5ab6d0']};
+ const p=palettes[type]||palettes.stone;cx.fillStyle=p[0];cx.fillRect(0,0,32,32);
+ let s=type.length*917+ (top?37:0);const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+ if(type==='brick'&&!top){for(let y=0;y<32;y+=8){const off=(y/8%2)*8;for(let x=-8+off;x<32;x+=16){cx.fillStyle=p[2];cx.fillRect(x,y,15,7);cx.fillStyle=p[1];cx.fillRect(x+1,y+1,13,5)}}}
+ else if(type==='wood'&&!top){cx.fillStyle=p[2];cx.fillRect(0,0,3,32);cx.fillRect(28,0,4,32);for(let x=7;x<29;x+=8){cx.fillStyle=p[1];cx.fillRect(x,0,2,32)}}
+ else if(type==='plank'&&!top){for(let y=0;y<32;y+=8){cx.fillStyle=p[2];cx.fillRect(0,y,32,1);cx.fillStyle=p[1];cx.fillRect(2,y+2,28,1);cx.fillRect((y/8%2)*9+5,y+4,2,1)}}
+ for(let i=0;i<145;i++){const x=Math.floor(rnd()*32),y=Math.floor(rnd()*32);cx.globalAlpha=.18+rnd()*.35;cx.fillStyle=rnd()>.5?p[1]:p[2];cx.fillRect(x,y,1+(rnd()>.82?1:0),1+(rnd()>.9?1:0))}
+ if(type==='glass'){cx.globalAlpha=.75;cx.fillStyle='#eaffff';cx.fillRect(4,4,3,15);cx.fillRect(8,4,1,8);cx.fillRect(22,22,6,2)}
+ cx.globalAlpha=1;const tex=new T.CanvasTexture(cv);tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;tex.colorSpace=T.SRGBColorSpace||undefined;return tex;
+}
+for(const k in defs){
+ const tex=pixelTexture(k),mat=new T.MeshLambertMaterial({map:tex,transparent:k==='glass',opacity:k==='glass'?.68:1});
+ if(k==='grass'){const side=new T.MeshLambertMaterial({map:pixelTexture('grass',false)}),top=new T.MeshLambertMaterial({map:pixelTexture('grass',true)}),bottom=new T.MeshLambertMaterial({map:pixelTexture('dirt')});mats[k]=[side,side,top,bottom,side,side]}
+ else mats[k]=mat;
+}
 const key=(x,y,z)=>x+','+y+','+z,put=(x,y,z,t)=>blocks.set(key(x,y,z),t),get=(x,y,z)=>blocks.get(key(x,y,z));
 let seed=94321;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 function height(x,z){return Math.max(1,Math.min(7,Math.floor(3+Math.sin(x*.19)*1.4+Math.cos(z*.17)*1.35+Math.sin((x+z)*.12)*.8)))}
@@ -56,7 +73,7 @@ function generate(){blocks.clear();seed=94321;for(let x=-25;x<25;x++)for(let z=-
 for(let x=-23;x<23;x++)for(let z=-23;z<23;z++){if(Math.abs(x)<4&&Math.abs(z)<4)continue;const h=height(x,z);if(h>2&&rand()<.045)makeTree(x,z,h);if(h>2&&rand()<.008){for(let y=1;y<4;y++)put(x,h+y,z,'wood');put(x,h+1,z+1,'brick')}}
 rebuild()}
 generate();
-const waterGeo=new T.PlaneGeometry(100,100),waterMat=new T.MeshLambertMaterial({color:0x4cadd0,transparent:true,opacity:.38,side:T.DoubleSide});const water=new T.Mesh(waterGeo,waterMat);water.rotation.x=-Math.PI/2;water.position.y=1.15;scene.add(water);
+const waterGeo=new T.PlaneGeometry(100,100),waterMat=new T.MeshLambertMaterial({color:0x168fc4,transparent:true,opacity:.58,side:T.DoubleSide});const water=new T.Mesh(waterGeo,waterMat);water.rotation.x=-Math.PI/2;water.position.y=1.15;scene.add(water);
 const clouds=new T.Group();scene.add(clouds);for(let i=0;i<13;i++){const g=new T.Group(),mat=new T.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.82});for(let j=0;j<4;j++){const m=new T.Mesh(new T.BoxGeometry(2.5,0.7,1.8),mat);m.position.set((j-1.5)*1.2,Math.sin(j)*.18,rand()*1.1);g.add(m)}g.position.set((rand()-.5)*65,15+rand()*8,(rand()-.5)*65);clouds.add(g)}
 const p={x:.5,z:.5,feet:height(0,0)+1,yaw:0,pitch:0,vy:0,ground:false},keys={},joy={x:0,y:0};let active=false,selected='grass',target=null,sprinting=false,day=0;
 function floor(x,z){for(let y=20;y>=0;y--){const t=get(Math.floor(x),y,Math.floor(z));if(t&&t!=='leaves'&&t!=='wood'&&t!=='glass')return y+1}return 1}
