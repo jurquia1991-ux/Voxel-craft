@@ -34,13 +34,14 @@ button:active{transform:scale(.96);background:#456b43}
 <div id="pause" style="display:none"><div class="panel"><h2>PAUSA</h2><p class="sub">Tu mundo queda guardado mientras esta pestaña siga abierta.</p><button class="primary" id="resume">CONTINUAR</button><br><br><button id="restart">REGENERAR MUNDO</button></div></div>
 <div id="hud"><div id="stats">VOXELCRAFT 4.0<br><span id="modeLabel">Creativo</span> · <span id="clock">Día</span><br>♥ <span id="life">100</span> · Hambre <span id="food">100</span><br>Bioma: <b id="biome">Pradera</b> · <b id="chosen">Hierba</b></div><div id="hint">Toca ROMPER o PONER mirando un bloque</div><div id="cross">+</div><div id="bar"></div><div id="joy"><div id="knob"></div></div><div id="look"></div><button id="sprint">⚡ CORRER</button><div id="actions"><button id="break">⛏ ROMPER</button><button id="place">▣ PONER</button></div><button id="jump">↑ SALTAR</button><button id="modeBtn" style="position:absolute;right:10px;top:58px;pointer-events:auto">CREATIVO</button><button id="weatherBtn" style="position:absolute;right:10px;top:106px;pointer-events:auto">CLIMA</button><button id="pauseBtn">Ⅱ</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if(!window.THREE){document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\\/script>')}</script>
 <script>
 (()=> {
 const $=s=>document.querySelector(s);
 if(!window.THREE){$('#go').textContent='No se pudo cargar el motor 3D';return}
 const T=THREE,canvas=$('#c'),scene=new T.Scene();scene.background=new T.Color(0x8bc9ed);scene.fog=new T.Fog(0x8bc9ed,34,86);
 const camera=new T.PerspectiveCamera(72,innerWidth/innerHeight,.1,130);camera.rotation.order='YXZ';
-const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);
+let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});}catch(err){const msg=document.createElement("p");msg.className="sub";msg.textContent="No se pudo iniciar el motor gráfico. Abre el juego en Chrome y activa la aceleración gráfica/WebGL.";$("#screen .panel").append(msg);$("#go").textContent="GRÁFICOS NO DISPONIBLES";$("#go").disabled=true;return;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);
 renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 const hemi=new T.HemisphereLight(0xd9f0ff,0x354526,1.22);scene.add(hemi);
 const sun=new T.DirectionalLight(0xfff0d0,1.35);sun.position.set(-25,40,20);scene.add(sun);
@@ -97,7 +98,7 @@ const bar=$('#bar');Object.keys(defs).forEach((t,i)=>{const b=document.createEle
 const ray=new T.Raycaster();ray.far=7;function aim(){ray.setFromCamera(new T.Vector2(0,0),camera);const hit=ray.intersectObjects(meshes,false)[0];target=null;if(hit){const q=hit.object.userData.positions[hit.instanceId];target={...q,n:hit.face.normal.clone()}}}
 function breakIt(){aim();if(!target)return;blocks.delete(key(target.x,target.y,target.z));rebuild()}
 function placeIt(){aim();if(!target)return;const x=target.x+Math.round(target.n.x),y=target.y+Math.round(target.n.y),z=target.z+Math.round(target.n.z);if(get(x,y,z))return;if(Math.abs(x-p.x)<.8&&Math.abs(z-p.z)<.8&&y>=p.feet-0.2&&y<=p.feet+2.2)return;put(x,y,z,selected);rebuild()}
-function start(){if(active)return;$('#screen').style.display='none';$('#hud').style.display='block';active=true;cameraSet()}
+function start(){if(active)return;try{cameraSet();$('#screen').style.display='none';$('#hud').style.display='block';active=true;}catch(err){$('#go').textContent='ERROR AL ENTRAR';$('#screen .panel .sub').textContent='No se pudo iniciar el mundo. Cierra y vuelve a abrir el juego.';console.error(err);}}
 $('#go').onclick=start;$('#resume').onclick=()=>{$('#pause').style.display='none';active=true};function pause(){active=false;$('#pause').style.display='grid'}$('#pauseBtn').onclick=pause;$('#break').onclick=breakIt;$('#place').onclick=placeIt;
 $('#modeBtn').onclick=()=>{gameMode=gameMode==='creative'?'survival':'creative';$('#modeBtn').textContent=gameMode==='creative'?'CREATIVO':'SUPERVIVENCIA';$('#modeLabel').textContent=gameMode==='creative'?'Creativo':'Supervivencia';};
 $('#weatherBtn').onclick=()=>{weatherMode=(weatherMode+1)%4;$('#weatherBtn').textContent=['CLIMA: CLARO','CLIMA: LLUVIA','CLIMA: NIEVE','CLIMA: TORMENTA'][weatherMode];};
