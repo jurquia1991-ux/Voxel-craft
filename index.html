@@ -38,13 +38,77 @@ button:active{transform:scale(.96);background:#456b43}
 <script>
 (()=> {
 const $=s=>document.querySelector(s);
-// El botón queda conectado antes de construir el mundo; así no queda muerto si falla la inicialización.
-$('#go').addEventListener('click',()=>{if(typeof window.__voxelStart==='function'){window.__voxelStart();}else{const panel=$('#screen .panel');let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';panel.appendChild(n)}n.textContent='El mundo todavía no terminó de iniciar. Recarga la página; si vuelve a pasar, envíame el mensaje que aparece aquí.';}},true);
-window.addEventListener('error',e=>{const panel=$('#screen .panel');if(panel){let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';panel.appendChild(n)}n.textContent='Error del juego: '+(e.message||'fallo de inicialización')+'. Recarga la página.';$('#screen').style.display='grid';$('#hud').style.display='none';active=false;}});
-if(!window.THREE){$('#go').textContent='No se pudo cargar el motor 3D';$('#go').disabled=true;return}
+let compatStarted=false;
+function compatStart(){
+ if(compatStarted)return;compatStarted=true;
+ $('#screen').style.display='none';$('#hud').style.display='none';
+ const cv=document.createElement('canvas');cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:4;touch-action:none';document.body.appendChild(cv);
+ const ctx=cv.getContext('2d');
+ if(!ctx){compatStarted=false;$('#screen').style.display='grid';$('#go').textContent='GRÁFICOS NO DISPONIBLES';return;}
+ const ui=document.createElement('div');ui.style.cssText='position:fixed;inset:0;z-index:5;pointer-events:none;color:white;font:700 13px system-ui;text-shadow:0 2px 5px #000';
+ const top=document.createElement('div');top.textContent='VOXELCRAFT · MODO COMPATIBLE';top.style.cssText='position:absolute;top:12px;left:12px;background:#10251eee;padding:10px 13px;border-radius:10px';
+ const help=document.createElement('div');help.textContent='Usa las flechas para caminar · arrastra para girar';help.style.cssText='position:absolute;top:54px;left:12px;background:#10251ecc;padding:8px 10px;border-radius:9px;font-size:11px';
+ const pad=document.createElement('div');pad.style.cssText='position:absolute;left:14px;bottom:16px;display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,48px);gap:5px;pointer-events:auto';
+ const state={x:0,z:0,yaw:0,forward:0,side:0,placing:new Map(),last:performance.now()};
+ const mk=(label,grid,fn)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:6px;border:1px solid #ffffff99;border-radius:10px;background:#183326eF;color:white;font-size:20px;font-weight:900;touch-action:none';b.style.gridArea=grid;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);fn(true)};b.onpointerup=b.onpointercancel=()=>fn(false);pad.appendChild(b)};
+ mk('▲','1 / 2 / 2',v=>state.forward=v?-1:0);
+ mk('◀','2 / 1 / 2',v=>state.side=v?-1:0);
+ mk('▶','2 / 3 / 3',v=>state.side=v?1:0);
+ mk('▼','2 / 2 / 2',v=>state.forward=v?1:0);
+ const actions=document.createElement('div');actions.style.cssText='position:absolute;right:12px;bottom:18px;display:flex;gap:7px;pointer-events:auto';
+ const act=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:12px 14px;border:1px solid #ffffff99;border-radius:10px;background:#183326eF;color:white;font-weight:800';b.onclick=fn;actions.appendChild(b)};
+ act('＋ BLOQUE',()=>state.placing.set(Math.round(state.x)+','+Math.round(state.z),true));
+ act('－ QUITAR',()=>state.placing.delete(Math.round(state.x)+','+Math.round(state.z)));
+ ui.append(top,help,pad,actions);document.body.appendChild(ui);
+ let w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.5);
+ function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,1.5);cv.width=Math.floor(w*dpr);cv.height=Math.floor(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+ resize();window.addEventListener('resize',resize);
+ let dragging=false,lastX=0;
+ cv.onpointerdown=e=>{dragging=true;lastX=e.clientX;cv.setPointerCapture(e.pointerId)};
+ cv.onpointermove=e=>{if(dragging){state.yaw+=(e.clientX-lastX)*.008;lastX=e.clientX}};
+ cv.onpointerup=cv.onpointercancel=()=>dragging=false;
+ const held={};window.addEventListener('keydown',e=>{held[e.code]=true});window.addEventListener('keyup',e=>{held[e.code]=false});
+ function height(x,z){return 2.5+Math.sin(x*.21)*1.2+Math.cos(z*.19)*1.1}
+ function draw(now){
+  const dt=Math.min(.04,(now-state.last)/1000);state.last=now;
+  const f=state.forward+((held.KeyW||held.ArrowUp)?-1:0)+((held.KeyS||held.ArrowDown)?1:0);
+  const s=state.side+((held.KeyA||held.ArrowLeft)?-1:0)+((held.KeyD||held.ArrowRight)?1:0);
+  const speed=4.2*dt,co=Math.cos(state.yaw),si=Math.sin(state.yaw);
+  state.x=Math.max(-35,Math.min(35,state.x+(s*co-f*si)*speed));
+  state.z=Math.max(-35,Math.min(35,state.z+(s*si+f*co)*speed));
+  ctx.clearRect(0,0,w,h);
+  const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#77b9e8');sky.addColorStop(.66,'#c7e7f5');sky.addColorStop(1,'#8dbb79');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const tw=Math.max(22,Math.min(38,w/19)),th=tw*.48,bh=tw*.22,cx=w*.5,cy=h*.48;
+  const cells=[];
+  for(let ix=-11;ix<=11;ix++)for(let iz=-11;iz<=11;iz++){
+   const dx=ix-state.x%1,dz=iz-state.z%1,rx=dx*co-dz*si,rz=dx*si+dz*co;
+   cells.push({ix,iz,rx,rz,order:rx+rz,hh:height(Math.floor(state.x)+ix,Math.floor(state.z)+iz)});
+  }
+  cells.sort((a,b)=>a.order-b.order);
+  for(const q of cells){
+   const x=cx+(q.rx-q.rz)*tw*.5,y=cy+(q.rx+q.rz)*th*.5-q.hh*bh;
+   const wx=Math.floor(state.x)+q.ix,wz=Math.floor(state.z)+q.iz;
+   let top=wx < -10?'#e9f3f5':wx>11?'#dfc181':wz>12?'#55934b':'#70ad4d';
+   const key=wx+','+wz;if(state.placing.has(key))top='#bd8650';
+   ctx.fillStyle='#76563d';ctx.beginPath();ctx.moveTo(x-tw/2,y);ctx.lineTo(x,y+th/2);ctx.lineTo(x,y+th/2+q.hh*bh);ctx.lineTo(x-tw/2,y+q.hh*bh);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#92704a';ctx.beginPath();ctx.moveTo(x+tw/2,y);ctx.lineTo(x,y+th/2);ctx.lineTo(x,y+th/2+q.hh*bh);ctx.lineTo(x+tw/2,y+q.hh*bh);ctx.closePath();ctx.fill();
+   ctx.fillStyle=top;ctx.beginPath();ctx.moveTo(x,y-th/2);ctx.lineTo(x+tw/2,y);ctx.lineTo(x,y+th/2);ctx.lineTo(x-tw/2,y);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='#ffffff20';ctx.lineWidth=1;ctx.stroke();
+   if(Math.abs(q.ix)<1&&Math.abs(q.iz)<1){ctx.fillStyle='#293b22';ctx.fillRect(x-4,y-th*.9,8,th*.9);ctx.fillStyle='#e7d69c';ctx.fillRect(x-3,y-th*1.15,6,6)}
+  }
+  ctx.fillStyle='#152319dd';ctx.fillRect(12,h-112, w<500?160:205,30);ctx.fillStyle='white';ctx.font='12px system-ui';ctx.fillText('Posición: '+Math.round(state.x)+', '+Math.round(state.z),22,h-92);
+  ctx.textAlign='center';ctx.font='bold 12px system-ui';ctx.fillText('MODO DE COMPATIBILIDAD · VISTA DE BLOQUES',w/2,h-18);ctx.textAlign='left';
+  requestAnimationFrame(draw);
+ }
+ requestAnimationFrame(draw);
+}
+window.__voxelStart=compatStart;
+$('#go').addEventListener('click',()=>{(typeof window.__voxelStart==='function'?window.__voxelStart:compatStart)()},true);
+window.addEventListener('error',e=>{window.__voxelStart=compatStart;const panel=$('#screen .panel');if(panel){let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';panel.appendChild(n)}n.textContent='Se detectó un fallo del motor 3D. Puedes entrar con el modo compatible.';$('#screen').style.display='grid';$('#hud').style.display='none';}});
+if(!window.THREE){$('#go').textContent='ENTRAR AL MUNDO';$('#go').disabled=false;return;}
 const T=THREE,canvas=$('#c'),scene=new T.Scene();scene.background=new T.Color(0x8bc9ed);scene.fog=new T.Fog(0x8bc9ed,34,86);
 const camera=new T.PerspectiveCamera(72,innerWidth/innerHeight,.1,130);camera.rotation.order='YXZ';
-let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});}catch(err){const msg=document.createElement("p");msg.className="sub";msg.textContent="No se pudo iniciar el motor gráfico. Abre el juego en Chrome y activa la aceleración gráfica/WebGL.";$("#screen .panel").append(msg);$("#go").textContent="GRÁFICOS NO DISPONIBLES";$("#go").disabled=true;return;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);
+let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});}catch(err){const msg=document.createElement("p");msg.className="sub";msg.textContent="El dispositivo no inició WebGL. Se usará el modo compatible al entrar.";$("#screen .panel").append(msg);$("#go").textContent="ENTRAR AL MUNDO";$("#go").disabled=false;return;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);
 renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 const hemi=new T.HemisphereLight(0xd9f0ff,0x354526,1.22);scene.add(hemi);
 const sun=new T.DirectionalLight(0xfff0d0,1.35);sun.position.set(-25,40,20);scene.add(sun);
