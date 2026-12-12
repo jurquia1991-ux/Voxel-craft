@@ -56,7 +56,7 @@ function pixelTexture(type,top=false){
  else if(type==='plank'&&!top){for(let y=0;y<32;y+=8){cx.fillStyle=p[2];cx.fillRect(0,y,32,1);cx.fillStyle=p[1];cx.fillRect(2,y+2,28,1);cx.fillRect((y/8%2)*9+5,y+4,2,1)}}
  for(let i=0;i<145;i++){const x=Math.floor(rnd()*32),y=Math.floor(rnd()*32);cx.globalAlpha=.18+rnd()*.35;cx.fillStyle=rnd()>.5?p[1]:p[2];cx.fillRect(x,y,1+(rnd()>.82?1:0),1+(rnd()>.9?1:0))}
  if(type==='glass'){cx.globalAlpha=.75;cx.fillStyle='#eaffff';cx.fillRect(4,4,3,15);cx.fillRect(8,4,1,8);cx.fillRect(22,22,6,2)}
- cx.globalAlpha=1;const tex=new T.CanvasTexture(cv);tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;tex.colorSpace=T.SRGBColorSpace||undefined;return tex;
+ cx.globalAlpha=1;const tex=new T.CanvasTexture(cv);tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;tex.encoding=T.sRGBEncoding;return tex;
 }
 for(const k in defs){
  const tex=pixelTexture(k),mat=new T.MeshLambertMaterial({map:tex,transparent:k==='glass',opacity:k==='glass'?.68:1});
@@ -94,7 +94,7 @@ function resetJoy(){jp=null;joy.x=0;joy.y=0;knob.style.left='50%';knob.style.top
 joyEl.onpointerup=resetJoy;joyEl.onpointercancel=resetJoy;joyEl.onlostpointercapture=resetJoy;
 let lp=null,lx=0,ly=0;const look=$('#look');look.onpointerdown=e=>{lp=e.pointerId;look.setPointerCapture(lp);lx=e.clientX;ly=e.clientY};look.onpointermove=e=>{if(e.pointerId!==lp)return;p.yaw-=(e.clientX-lx)*.0052;p.pitch=Math.max(-1.4,Math.min(1.4,p.pitch-(e.clientY-ly)*.0052));lx=e.clientX;ly=e.clientY};function endLook(){lp=null}look.onpointerup=endLook;look.onpointercancel=endLook;
 let last=performance.now();function loop(now){requestAnimationFrame(loop);const dt=Math.min(.04,(now-last)/1000);last=now;if(active){const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;const strafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;let f=forward,s=strafe,len=Math.hypot(f,s);if(len>1){f/=len;s/=len}
-const speed=sprinting?7.0:4.3,fx=Math.sin(p.yaw),fz=-Math.cos(p.yaw),rx=Math.cos(p.yaw),rz=Math.sin(p.yaw);
+const speed=sprinting?7.0:4.3,fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw),rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
 const nx=p.x+(fx*f+rx*s)*speed*dt,nz=p.z+(fz*f+rz*s)*speed*dt;
 if(!get(Math.floor(nx),Math.floor(p.feet),Math.floor(p.z))&&!get(Math.floor(nx),Math.floor(p.feet+1),Math.floor(p.z)))p.x=Math.max(-24.5,Math.min(24.5,nx));
 if(!get(Math.floor(p.x),Math.floor(p.feet),Math.floor(nz))&&!get(Math.floor(p.x),Math.floor(p.feet+1),Math.floor(nz)))p.z=Math.max(-24.5,Math.min(24.5,nz));
