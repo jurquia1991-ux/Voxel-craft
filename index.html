@@ -38,7 +38,8 @@ button:active{transform:scale(.96);background:#456b43}
 <script>
 (()=> {
 const $=s=>document.querySelector(s);
-if(!window.THREE){$('#go').textContent='No se pudo cargar el motor 3D';return}
+window.addEventListener('error',e=>{const panel=$('#screen .panel');if(panel){let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';panel.appendChild(n)}n.textContent='Error del juego: '+(e.message||'fallo de inicialización')+'. Recarga la página.';$('#screen').style.display='grid';$('#hud').style.display='none';active=false;}});
+if(!window.THREE){$('#go').textContent='No se pudo cargar el motor 3D';$('#go').disabled=true;return}
 const T=THREE,canvas=$('#c'),scene=new T.Scene();scene.background=new T.Color(0x8bc9ed);scene.fog=new T.Fog(0x8bc9ed,34,86);
 const camera=new T.PerspectiveCamera(72,innerWidth/innerHeight,.1,130);camera.rotation.order='YXZ';
 let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});}catch(err){const msg=document.createElement("p");msg.className="sub";msg.textContent="No se pudo iniciar el motor gráfico. Abre el juego en Chrome y activa la aceleración gráfica/WebGL.";$("#screen .panel").append(msg);$("#go").textContent="GRÁFICOS NO DISPONIBLES";$("#go").disabled=true;return;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.setSize(innerWidth,innerHeight);
@@ -61,8 +62,7 @@ function pixelTexture(type,top=false){
 }
 for(const k in defs){
  const tex=pixelTexture(k),mat=new T.MeshLambertMaterial({map:tex,transparent:k==='glass',opacity:k==='glass'?.68:1});
- if(k==='grass'){const side=new T.MeshLambertMaterial({map:pixelTexture('grass',false)}),top=new T.MeshLambertMaterial({map:pixelTexture('grass',true)}),bottom=new T.MeshLambertMaterial({map:pixelTexture('dirt')});mats[k]=[side,side,top,bottom,side,side]}
- else mats[k]=mat;
+ mats[k]=mat;
 }
 const key=(x,y,z)=>x+','+y+','+z,put=(x,y,z,t)=>blocks.set(key(x,y,z),t),get=(x,y,z)=>blocks.get(key(x,y,z));
 let seed=94321;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
@@ -98,7 +98,7 @@ const bar=$('#bar');Object.keys(defs).forEach((t,i)=>{const b=document.createEle
 const ray=new T.Raycaster();ray.far=7;function aim(){ray.setFromCamera(new T.Vector2(0,0),camera);const hit=ray.intersectObjects(meshes,false)[0];target=null;if(hit){const q=hit.object.userData.positions[hit.instanceId];target={...q,n:hit.face.normal.clone()}}}
 function breakIt(){aim();if(!target)return;blocks.delete(key(target.x,target.y,target.z));rebuild()}
 function placeIt(){aim();if(!target)return;const x=target.x+Math.round(target.n.x),y=target.y+Math.round(target.n.y),z=target.z+Math.round(target.n.z);if(get(x,y,z))return;if(Math.abs(x-p.x)<.8&&Math.abs(z-p.z)<.8&&y>=p.feet-0.2&&y<=p.feet+2.2)return;put(x,y,z,selected);rebuild()}
-function start(){if(active)return;try{cameraSet();$('#screen').style.display='none';$('#hud').style.display='block';active=true;}catch(err){$('#go').textContent='ERROR AL ENTRAR';$('#screen .panel .sub').textContent='No se pudo iniciar el mundo. Cierra y vuelve a abrir el juego.';console.error(err);}}
+function start(){if(active)return;try{cameraSet();$('#screen').style.display='none';$('#hud').style.display='block';active=true;}catch(err){$('#go').textContent='ERROR AL ENTRAR';$('#screen').style.display='grid';$('#hud').style.display='none';let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';$('.panel').appendChild(n)}n.textContent='No se pudo iniciar: '+err.message;console.error(err);}}
 $('#go').onclick=start;$('#resume').onclick=()=>{$('#pause').style.display='none';active=true};function pause(){active=false;$('#pause').style.display='grid'}$('#pauseBtn').onclick=pause;$('#break').onclick=breakIt;$('#place').onclick=placeIt;
 $('#modeBtn').onclick=()=>{gameMode=gameMode==='creative'?'survival':'creative';$('#modeBtn').textContent=gameMode==='creative'?'CREATIVO':'SUPERVIVENCIA';$('#modeLabel').textContent=gameMode==='creative'?'Creativo':'Supervivencia';};
 $('#weatherBtn').onclick=()=>{weatherMode=(weatherMode+1)%4;$('#weatherBtn').textContent=['CLIMA: CLARO','CLIMA: LLUVIA','CLIMA: NIEVE','CLIMA: TORMENTA'][weatherMode];};
