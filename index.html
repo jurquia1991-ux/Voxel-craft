@@ -38,6 +38,8 @@ button:active{transform:scale(.96);background:#456b43}
 <script>
 (()=> {
 const $=s=>document.querySelector(s);
+// El botón queda conectado antes de construir el mundo; así no queda muerto si falla la inicialización.
+$('#go').addEventListener('click',()=>{if(typeof window.__voxelStart==='function'){window.__voxelStart();}else{const panel=$('#screen .panel');let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';panel.appendChild(n)}n.textContent='El mundo todavía no terminó de iniciar. Recarga la página; si vuelve a pasar, envíame el mensaje que aparece aquí.';}},true);
 window.addEventListener('error',e=>{const panel=$('#screen .panel');if(panel){let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';panel.appendChild(n)}n.textContent='Error del juego: '+(e.message||'fallo de inicialización')+'. Recarga la página.';$('#screen').style.display='grid';$('#hud').style.display='none';active=false;}});
 if(!window.THREE){$('#go').textContent='No se pudo cargar el motor 3D';$('#go').disabled=true;return}
 const T=THREE,canvas=$('#c'),scene=new T.Scene();scene.background=new T.Color(0x8bc9ed);scene.fog=new T.Fog(0x8bc9ed,34,86);
@@ -99,7 +101,7 @@ const ray=new T.Raycaster();ray.far=7;function aim(){ray.setFromCamera(new T.Vec
 function breakIt(){aim();if(!target)return;blocks.delete(key(target.x,target.y,target.z));rebuild()}
 function placeIt(){aim();if(!target)return;const x=target.x+Math.round(target.n.x),y=target.y+Math.round(target.n.y),z=target.z+Math.round(target.n.z);if(get(x,y,z))return;if(Math.abs(x-p.x)<.8&&Math.abs(z-p.z)<.8&&y>=p.feet-0.2&&y<=p.feet+2.2)return;put(x,y,z,selected);rebuild()}
 function start(){if(active)return;try{cameraSet();$('#screen').style.display='none';$('#hud').style.display='block';active=true;}catch(err){$('#go').textContent='ERROR AL ENTRAR';$('#screen').style.display='grid';$('#hud').style.display='none';let n=$('#fatalError');if(!n){n=document.createElement('p');n.id='fatalError';n.className='sub';$('.panel').appendChild(n)}n.textContent='No se pudo iniciar: '+err.message;console.error(err);}}
-$('#go').onclick=start;$('#resume').onclick=()=>{$('#pause').style.display='none';active=true};function pause(){active=false;$('#pause').style.display='grid'}$('#pauseBtn').onclick=pause;$('#break').onclick=breakIt;$('#place').onclick=placeIt;
+window.__voxelStart=start;$('#resume').onclick=()=>{$('#pause').style.display='none';active=true};function pause(){active=false;$('#pause').style.display='grid'}$('#pauseBtn').onclick=pause;$('#break').onclick=breakIt;$('#place').onclick=placeIt;
 $('#modeBtn').onclick=()=>{gameMode=gameMode==='creative'?'survival':'creative';$('#modeBtn').textContent=gameMode==='creative'?'CREATIVO':'SUPERVIVENCIA';$('#modeLabel').textContent=gameMode==='creative'?'Creativo':'Supervivencia';};
 $('#weatherBtn').onclick=()=>{weatherMode=(weatherMode+1)%4;$('#weatherBtn').textContent=['CLIMA: CLARO','CLIMA: LLUVIA','CLIMA: NIEVE','CLIMA: TORMENTA'][weatherMode];};
 $('#jump').onclick=()=>{if(p.ground){p.vy=6.4;p.ground=false}};$('#sprint').onpointerdown=()=>sprinting=true;$('#sprint').onpointerup=$('#sprint').onpointercancel=()=>sprinting=false;
