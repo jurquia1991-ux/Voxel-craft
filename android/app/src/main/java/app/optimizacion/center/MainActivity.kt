@@ -25,7 +25,11 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = false
         webView.webChromeClient = WebChromeClient()
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                return !url.startsWith("file:///android_asset/")
+            }
+        }
         webView.addJavascriptInterface(NativeBridge(), "OptimizationNative")
         setContentView(webView)
         Shizuku.addRequestPermissionResultListener(permissionListener)
