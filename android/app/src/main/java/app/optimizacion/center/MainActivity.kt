@@ -13,19 +13,28 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val requestCode = 4102
+    private val permissionListener = Shizuku.OnRequestPermissionResultListener { code, grantResult ->
+        if (code == requestCode) runOnUiThread { webView.evaluateJavascript("window.refreshNativeStatus && window.refreshNativeStatus();", null) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
-        webView.settings.allowFileAccess = false
+        webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = false
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = WebViewClient()
         webView.addJavascriptInterface(NativeBridge(), "OptimizationNative")
         setContentView(webView)
+        Shizuku.addRequestPermissionResultListener(permissionListener)
         webView.loadUrl("file:///android_asset/center/index.html")
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener)
+        super.onDestroy()
     }
 
     inner class NativeBridge {
