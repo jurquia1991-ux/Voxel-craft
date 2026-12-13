@@ -8,11 +8,32 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
+import android.content.ComponentName
+import android.content.ServiceConnection
+import android.os.IBinder
+import java.util.concurrent.Executors
 import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val requestCode = 4102
+    private val worker = Executors.newSingleThreadExecutor()
+    private var statsService: IStatsService? = null
+    private val statsArgs by lazy {
+        Shizuku.UserServiceArgs(ComponentName(this, StatsUserService::class.java))
+            .daemon(false).processNameSuffix("stats").tag("optimizacion-center-stats")
+    }
+    private val statsConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            statsService = IStatsService.Stub.asInterface(service)
+            worker.execute {
+                val result = try { statsService?.getSurfaceFlingerLayers() ?: "ERROR: Servicio sin respuesta" }
+                    catch (e: Exception) { "ERROR: " + (e.message ?: "fallo de lectura") }
+                runOnUiThread { webView.evaluateJavascript("window.showFpsLayers && window.showFpsLayers(" + JSONObject.quote(result) + ");", null) }
+            }
+        }
+        override fun onServiceDisconnected(name: ComponentName?) { statsService = null }
+    }
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { code, grantResult ->
         if (code == requestCode) runOnUiThread { webView.evaluateJavascript("window.refreshNativeStatus && window.refreshNativeStatus();", null) }
     }
@@ -38,6 +59,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         Shizuku.removeRequestPermissionResultListener(permissionListener)
+        try { Shizuku.unbindUserService(statsArgs, statsConnection, true) } catch (_: Exception) {}
+        worker.shutdownNow()
         super.onDestroy()
     }
 
@@ -64,6 +87,25 @@ class MainActivity : Activity() {
                 result.put("detail", e.message ?: "No se pudo consultar Shizuku.")
             }
             return result.toString()
+        }
+
+        @JavascriptInterface
+        fun scanSurfaceFlingerLayers() {
+            runOnUiThread {
+                try {
+                    if (!Shizuku.pingBinder()) {
+                        webView.evaluateJavascript("window.showFpsLayers && window.showFpsLayers('ERROR: Inicia Shizuku primero.');", null)
+                    } else if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                        webView.evaluateJavascript("window.showFpsLayers && window.showFpsLayers('ERROR: Autoriza Optimización Center en Shizuku primero.');", null)
+                    } else {
+                        webView.evaluateJavascript("window.showFpsLayers && window.showFpsLayers('Consultando capas gráficas...');", null)
+                        Shizuku.bindUserService(statsArgs, statsConnection)
+                    }
+                } catch (e: Exception) {
+                    val message = (e.message ?: "No se pudo iniciar el servicio").replace("'", "")
+                    webView.evaluateJavascript("window.showFpsLayers && window.showFpsLayers(" + JSONObject.quote("ERROR: " + message) + ");", null)
+                }
+            }
         }
 
         @JavascriptInterface
