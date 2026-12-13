@@ -3,6 +3,7 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 android {
+    buildFeatures { aidl true }
     namespace 'app.optimizacion.center'
     compileSdk 35
     compileOptions {
